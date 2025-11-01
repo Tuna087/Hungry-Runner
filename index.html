@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Hungry Runner - Enhanced</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            background: #000;
+            touch-action: none;
+        }
+
+        #gameCanvas {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 20px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        #stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        #energyContainer {
+            flex: 1;
+            margin-right: 20px;
+        }
+
+        #energyLabel {
+            color: #fff;
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 5px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        #energyBar {
+            width: 100%;
+            height: 30px;
+            background: rgba(0,0,0,0.7);
+            border: 3px solid #fff;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+        }
+
+        #energyFill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff4444, #ffaa00, #44ff44);
+            transition: width 0.3s, background 0.3s;
+            border-radius: 12px;
+            box-shadow: inset 0 2px 10px rgba(255,255,255,0.3);
+        }
+
+        #energyFill.low {
+            background: linear-gradient(90deg, #ff0000, #ff4444);
+            animation: pulse 0.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        #scoreContainer {
+            text-align: right;
+        }
+
+        #score {
+            color: #fff;
+            font-size: 42px;
+            font-weight: bold;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.8);
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.8));
+        }
+
+        #multiplier {
+            color: #ffd700;
+            font-size: 16px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, rgba(0,0,0,0.95) 0%, rgba(20,20,40,0.95) 100%);
+            padding: 50px;
+            border-radius: 25px;
+            text-align: center;
+            display: none;
+            pointer-events: all;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.9);
+            border: 3px solid rgba(255,255,255,0.2);
+        }
+
+        #gameOver h1 {
+            background: linear-gradient(135deg, #ff4444, #ff8844);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 52px;
+            margin-bottom: 25px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            filter: drop-shadow(2px 2px 8px rgba(255,68,68,0.5));
+        }
+
+        #gameOver p {
+            color: #fff;
+            font-size: 26px;
+            margin: 15px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .stat-label {
+            color: #aaa;
+            font-size: 18px;
+        }
+
+        #restartBtn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 18px 50px;
+            font-size: 22px;
+            font-weight: bold;
+            border-radius: 35px;
+            cursor: pointer;
+            margin-top: 25px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.5);
+        }
+
+        #restartBtn:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 12px 30px rgba(102, 126, 234, 0.7);
+        }
+
+        #restartBtn:active {
+            transform: translateY(0) scale(1);
+        }
+
+        #instructions {
+            position: absolute;
+            bottom: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            text-align: center;
+            font-size: 15px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            opacity: 0.9;
+            pointer-events: none;
+            background: rgba(0,0,0,0.5);
+            padding: 15px 30px;
+            border-radius: 15px;
+        }
+
+        #vignette {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 50%, rgba(0,0,0,0.3) 100%);
+            transition: background 0.5s;
+        }
+
+        #vignette.danger {
+            background: radial-gradient(circle, transparent 30%, rgba(255,0,0,0.5) 100%);
+        }
+
+        #combo {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 60px;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 3px 3px 10px rgba(0,0,0,0.8);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameCanvas"></div>
+    <div id="vignette"></div>
+    
+    <div id="ui">
+        <div id="stats">
+            <div id="energyContainer">
+                <div id="energyLabel">
+                    <span>🔋 ENERJİ</span>
+                </div>
+                <div id="energyBar">
+                    <div id="energyFill"></div>
+                </div>
+            </div>
+            <div id="scoreContainer">
+                <div id="score">0</div>
+                <div id="multiplier">x1.0</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="combo"></div>
+
+    <div id="gameOver">
+        <h1>🏁 OYUN BİTTİ!</h1>
+        <p><span class="stat-label">Skor:</span> <span id="finalScore">0</span></p>
+        <p><span class="stat-label">Toplanan Yiyecek:</span> <span id="foodCollected">0</span></p>
+        <p><span class="stat-label">En Yüksek:</span> <span id="highScore">0</span></p>
+        <button id="restartBtn">🔄 YENİDEN BAŞLA</button>
+    </div>
+
+    <div id="instructions">
+        💻 <strong>Ok Tuşları:</strong> Hareket | <strong>Boşluk:</strong> Zıpla<br>
+        📱 <strong>Kaydır:</strong> Hareket | <strong>Dokun:</strong> Zıpla
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Oyun durumu
+        let scene, camera, renderer;
+        let player, ground = [], buildings = [];
+        let obstacles = [], foods = [], platforms = [];
+        let gameActive = false;
+        let score = 0;
+        let energy = 100;
+        let speed = 0.2;
+        let lane = 1; // 0: sol, 1: orta, 2: sağ
+        let isJumping = false;
+        let jumpVelocity = 0;
+        let spawnDistance = 0;
+        let highScore = 0;
+        let foodCollected = 0;
+        let combo = 0;
+        let multiplier = 1;
+        let isOnPlatform = false;
+
+        // Yiyecek tipleri
+        const foodTypes = [
+            { color: 0xff6b6b, emoji: '🍕', name: 'Pizza', points: 10 },
+            { color: 0xffd93d, emoji: '🍔', name: 'Burger', points: 15 },
+            { color: 0xff4757, emoji: '🍎', name: 'Elma', points: 8 },
+            { color: 0xffbe76, emoji: '🍩', name: 'Donut', points: 12 },
+            { color: 0xfeca57, emoji: '🌮', name: 'Taco', points: 13 },
+            { color: 0xff6348, emoji: '🍗', name: 'Tavuk', points: 20 }
+        ];
+
+        // Ses oluşturma
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(frequency, duration, type = 'sine', volume = 0.3) {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.value = frequency;
+            oscillator.type = type;
+            
+            gainNode.gain.setValueAtTime(volume, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration);
+        }
+
+        // Combo efekti göster
+        function showCombo(text) {
+            const comboEl = document.getElementById('combo');
+            comboEl.textContent = text;
+            comboEl.style.opacity = '1';
+            setTimeout(() => {
+                comboEl.style.opacity = '0';
+            }, 800);
+        }
+
+        // Sahne kurulumu
+        function initScene() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1e3a8a);
+            scene.fog = new THREE.Fog(0x1e3a8a, 40, 100);
+
+            // Kamera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 5, -10);
+            camera.lookAt(0, 2, 5);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('gameCanvas').appendChild(renderer.domElement);
+
+            // Işıklar
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffeaa7, 1);
+            dirLight.position.set(10, 20, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.left = -30;
+            dirLight.shadow.camera.right = 30;
+            dirLight.shadow.camera.top = 30;
+            dirLight.shadow.camera.bottom = -30;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            scene.add(dirLight);
+
+            // Yol zemini (asfalt)
+            const roadGeometry = new THREE.PlaneGeometry(12, 25);
+            const roadMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0x2d3436,
+                side: THREE.DoubleSide
+            });
+
+            for (let i = 0; i < 6; i++) {
+                const road = new THREE.Mesh(roadGeometry, roadMaterial);
+                road.rotation.x = -Math.PI / 2;
+                road.position.z = i * 25;
+                road.receiveShadow = true;
+                scene.add(road);
+                ground.push(road);
+
+                // Yol çizgileri
+                const lineGeometry = new THREE.PlaneGeometry(0.3, 25);
+                const lineMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                
+                for (let j = -1; j <= 1; j += 2) {
+                    const line = new THREE.Mesh(lineGeometry, lineMaterial);
+                    line.rotation.x = -Math.PI / 2;
+                    line.position.set(j * 3, 0.01, i * 25);
+                    scene.add(line);
+                    ground.push(line);
+                }
+            }
+
+            // Binalar (şehir manzarası)
+            for (let i = 0; i < 20; i++) {
+                createBuilding(i);
+            }
+
+            // Detaylı karakter oluştur
+            createPlayer();
+
+            // Pencere boyutu değişimi
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function createPlayer() {
+            player = new THREE.Group();
+            
+            // Gövde
+            const bodyGeometry = new THREE.BoxGeometry(0.6, 1, 0.4);
+            const bodyMaterial = new THREE.MeshLambertMaterial({ color: 0x3498db });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 1.2;
+            body.castShadow = true;
+            player.add(body);
+
+            // Kafa
+            const headGeometry = new THREE.SphereGeometry(0.35, 16, 16);
+            const headMaterial = new THREE.MeshLambertMaterial({ color: 0xffcc99 });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.y = 2;
+            head.castShadow = true;
+            player.add(head);
+
+            // Gözler
+            const eyeGeometry = new THREE.SphereGeometry(0.06, 8, 8);
+            const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
+            const leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            leftEye.position.set(-0.12, 2.1, 0.3);
+            player.add(leftEye);
+            const rightEye = leftEye.clone();
+            rightEye.position.x = 0.12;
+            player.add(rightEye);
+
+            // Ağız (gülümseme)
+            const smileGeometry = new THREE.TorusGeometry(0.1, 0.02, 8, 16, Math.PI);
+            const smileMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
+            const smile = new THREE.Mesh(smileGeometry, smileMaterial);
+            smile.position.set(0, 1.85, 0.3);
+            smile.rotation.z = Math.PI;
+            player.add(smile);
+
+            // Kollar
+            const armGeometry = new THREE.CylinderGeometry(0.1, 0.1, 0.8);
+            const armMaterial = new THREE.MeshLambertMaterial({ color: 0x3498db });
+            
+            const leftArm = new THREE.Mesh(armGeometry, armMaterial);
+            leftArm.position.set(-0.4, 1.1, 0);
+            leftArm.rotation.z = 0.3;
+            leftArm.castShadow = true;
+            player.add(leftArm);
+
+            const rightArm = new THREE.Mesh(armGeometry, armMaterial);
+            rightArm.position.set(0.4, 1.1, 0);
+            rightArm.rotation.z = -0.3;
+            rightArm.castShadow = true;
+            player.add(rightArm);
+
+            // Bacaklar
+            const legGeometry = new THREE.CylinderGeometry(0.12, 0.12, 0.7);
+            const legMaterial = new THREE.MeshLambertMaterial({ color: 0x2c3e50 });
+            
+            const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+            leftLeg.position.set(-0.15, 0.4, 0);
+            leftLeg.castShadow = true;
+            player.add(leftLeg);
+
+            const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+            rightLeg.position.set(0.15, 0.4, 0);
+            rightLeg.castShadow = true;
+            player.add(rightLeg);
+
+            // Ayakkabılar
+            const shoeGeometry = new THREE.BoxGeometry(0.2, 0.15, 0.3);
+            const shoeMaterial = new THREE.MeshLambertMaterial({ color: 0x2c3e50 });
+            
+            const leftShoe = new THREE.Mesh(shoeGeometry, shoeMaterial);
+            leftShoe.position.set(-0.15, 0.05, 0.05);
+            leftShoe.castShadow = true;
+            player.add(leftShoe);
+
+            const rightShoe = new THREE.Mesh(shoeGeometry, shoeMaterial);
+            rightShoe.position.set(0.15, 0.05, 0.05);
+            rightShoe.castShadow = true;
+            player.add(rightShoe);
+
+            player.position.y = 0;
+            scene.add(player);
+        }
+
+        function createBuilding(index) {
+            const side = Math.random() < 0.5 ? -1 : 1;
+            const height = 10 + Math.random() * 20;
+            const width = 3 + Math.random() * 3;
+            const depth = 3 + Math.random() * 3;
+            
+            const buildingGeometry = new THREE.BoxGeometry(width, height, depth);
+            const buildingMaterial = new THREE.MeshLambertMaterial({ 
+                color: Math.random() < 0.5 ? 0x34495e : 0x95a5a6
+            });
+            const building = new THREE.Mesh(buildingGeometry, buildingMaterial);
+            
+            building.position.set(side * (8 + Math.random() * 5), height / 2, index * 10);
+            building.castShadow = true;
+            building.receiveShadow = true;
+            
+            // Pencereler
+            for (let i = 0; i < 5; i++) {
+                for (let j = 0; j < 3; j++) {
+                    const windowGeometry = new THREE.PlaneGeometry(0.4, 0.6);
+                    const windowMaterial = new THREE.MeshBasicMaterial({ 
+                        color: Math.random() < 0.7 ? 0xffd93d : 0x2c3e50
+                    });
+                    const window = new THREE.Mesh(windowGeometry, windowMaterial);
+                    window.position.set(
+                        (j - 1) * 1,
+                        (i - 2) * height / 5,
+                        side * (depth / 2 + 0.01)
+                    );
+                    window.rotation.y = side === 1 ? Math.PI : 0;
+                    building.add(window);
+                }
+            }
+            
+            scene.add(building);
+            buildings.push(building);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Engel oluştur (çeşitli tipler)
+        function createObstacle(z) {
+            const type = Math.floor(Math.random() * 4);
+            const randomLane = Math.floor(Math.random() * 3);
+            const x = (randomLane - 1) * 3;
+            
+            let obstacle;
+            
+            switch(type) {
+                case 0: // Bariyer
+                    const barrierGeometry = new THREE.BoxGeometry(1.2, 1, 0.3);
+                    const barrierMaterial = new THREE.MeshLambertMaterial({ color: 0xff6b6b });
+                    obstacle = new THREE.Mesh(barrierGeometry, barrierMaterial);
+                    obstacle.position.set(x, 0.5, z);
+                    
+                    // Çizgili desen
+                    const stripeGeometry = new THREE.BoxGeometry(0.1, 1.1, 0.31);
+                    const stripeMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                    for (let i = -2; i <= 2; i++) {
+                        const stripe = new THREE.Mesh(stripeGeometry, stripeMaterial);
+                        stripe.position.x = i * 0.3;
+                        obstacle.add(stripe);
+                    }
+                    break;
+                    
+                case 1: // Trafik konisi
+                    const coneGeometry = new THREE.ConeGeometry(0.4, 1.2, 8);
+                    const coneMaterial = new THREE.MeshLambertMaterial({ color: 0xff6348 });
+                    obstacle = new THREE.Mesh(coneGeometry, coneMaterial);
+                    obstacle.position.set(x, 0.6, z);
+                    
+                    const coneStripe = new THREE.TorusGeometry(0.35, 0.05, 8, 16);
+                    const coneStripeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                    const stripe1 = new THREE.Mesh(coneStripe, coneStripeMat);
+                    stripe1.position.y = 0.3;
+                    stripe1.rotation.x = Math.PI / 2;
+                    obstacle.add(stripe1);
+                    break;
+                    
+                case 2: // Kasa/Kutu
+                    const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
+                    const boxMaterial = new THREE.MeshLambertMaterial({ color: 0x8b4513 });
+                    obstacle = new THREE.Mesh(boxGeometry, boxMaterial);
+                    obstacle.position.set(x, 0.5, z);
+                    
+                    // X işareti
+                    const xGeometry = new THREE.BoxGeometry(1.1, 0.1, 0.1);
+                    const xMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
+                    const x1 = new THREE.Mesh(xGeometry, xMaterial);
+                    x1.rotation.z = Math.PI / 4;
+                    x1.position.z = 0.51;
+                    obstacle.add(x1);
+                    const x2 = x1.clone();
+                    x2.rotation.z = -Math.PI / 4;
+                    obstacle.add(x2);
+                    break;
+                    
+                case 3: // Çöp bidonu
+                    const binGroup = new THREE.Group();
+                    const binGeometry = new THREE.CylinderGeometry(0.4, 0.35, 1.2, 16);
+                    const binMaterial = new THREE.MeshLambertMaterial({ color: 0x2d3436 });
+                    const bin = new THREE.Mesh(binGeometry, binMaterial);
+                    binGroup.add(bin);
+                    
+                    const lidGeometry = new THREE.CylinderGeometry(0.45, 0.45, 0.1, 16);
+                    const lidMaterial = new THREE.MeshLambertMaterial({ color: 0x636e72 });
+                    const lid = new THREE.Mesh(lidGeometry, lidMaterial);
+                    lid.position.y = 0.65;
+                    binGroup.add(lid);
+                    
+                    obstacle = binGroup;
+                    obstacle.position.set(x, 0.6, z);
+                    break;
+            }
+            
+            obstacle.castShadow = true;
+            obstacle.receiveShadow = true;
+            scene.add(obstacle);
+            obstacles.push(obstacle);
+        }
+
+        // Platform oluştur (üzerine çıkılabilir)
+        function createPlatform(z) {
+            const randomLane = Math.floor(Math.random() * 3);
+            const x = (randomLane - 1) * 3;
+            
+            const platformGeometry = new THREE.BoxGeometry(2, 0.5, 2);
+            const platformMaterial = new THREE.MeshLambertMaterial({ color: 0x95a5a6 });
+            const platform = new THREE.Mesh(platformGeometry, platformMaterial);
+            
+            platform.position.set(x, 0.25, z);
+            platform.castShadow = true;
+            platform.receiveShadow = true;
+            platform.userData.isPlatform = true;
+            
+            scene.add(platform);
+            platforms.push(platform);
+        }
+
+        // Yiyecek oluştur
+        function createFood(z) {
+            const foodType = foodTypes[Math.floor(Math.random() * foodTypes.length)];
+            const randomLane = Math.floor(Math.random() * 3);
+            const x = (randomLane - 1) * 3;
+            
+            const foodGroup = new THREE.Group();
+            
+            // Ana yiyecek objesi
+            const geometry = new THREE.SphereGeometry(0.4, 16, 16);
+            const material = new THREE.MeshLambertMaterial({ 
+                color: foodType.color,
+                emissive: foodType.color,
+                emissiveIntensity: 0.2
+            });
+            const food = new THREE.Mesh(geometry, material);
+            food.castShadow = true;
+            foodGroup.add(food);
+            
+            // Parıltı efekti
+            const glowGeometry = new THREE.SphereGeometry(0.5, 16, 16);
+            const glowMaterial = new THREE.MeshBasicMaterial({ 
+                color: foodType.color,
+                transparent: true,
+                opacity: 0.3
+            });
+            const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+            foodGroup.add(glow);
+            
+            // Işık
+            const light = new THREE.PointLight(foodType.color, 1.5, 6);
+            foodGroup.add(light);
+            
+            foodGroup.position.set(x, 0.6, z);
+            foodGroup.userData.foodType = foodType;
+            
+            scene.add(foodGroup);
+            foods.push(foodGroup);
+        }
+
+        // Spawn objeler
+        function spawnObjects() {
+            spawnDistance += speed;
+            
+            if (spawnDistance > 4) {
+                spawnDistance = 0;
+                
+                const rand = Math.random();
+                const spawnZ = player.position.z + 60;
+                
+                if (rand < 0.35) {
+                    createObstacle(spawnZ);
+                } else if (rand < 0.65) {
+                    createFood(spawnZ);
+                } else if (rand < 0.75) {
+                    createPlatform(spawnZ);
+                    // Platform üzerine yiyecek koy
+                    setTimeout(() => createFood(spawnZ + 0.5), 100);
+                }
+            }
+        }
+
+        // Çarpışma kontrolü
+        function checkCollision(obj1, obj2, threshold = 1.2) {
+            const distance = obj1.position.distanceTo(obj2.position);
+            return distance < threshold;
+        }
+
+        // Oyun güncellemesi
+        function updateGame() {
+            if (!gameActive) return;
+
+            // Zemin hareketi
+            ground.forEach(g => {
+                g.position.z -= speed * 5;
+                if (g.position.z < -25) {
+                    g.position.z += 150;
+                }
+            });
+
+            // Binalar hareketi
+            buildings.forEach((building, index) => {
+                building.position.z -= speed * 5;
+                if (building.position.z < player.position.z - 30) {
+                    building.position.z += 200;
+                }
+            });
+
+            // Yeni objeler spawn et
+            spawnObjects();
+
+            // Platform kontrolü
+            isOnPlatform = false;
+            platforms.forEach((platform, index) => {
+                platform.position.z -= speed * 5;
+                
+                // Platform üzerinde mi kontrol et
+                if (!isJumping && 
+                    Math.abs(player.position.x - platform.position.x) < 1 &&
+                    Math.abs(player.position.z - platform.position.z) < 1.5) {
+                    isOnPlatform = true;
+                    player.position.y = platform.position.y + 0.5;
+                }
+                
+                if (platform.position.z < player.position.z - 15) {
+                    scene.remove(platform);
+                    platforms.splice(index, 1);
+                }
+            });
+
+            // Engelleri hareket ettir
+            obstacles.forEach((obstacle, index) => {
+                obstacle.position.z -= speed * 5;
+                obstacle.rotation.y += 0.02;
+                
+                // Çarpışma kontrolü
+                if (checkCollision(player, obstacle) && player.position.y < 1.5) {
+                    energy -= 25;
+                    combo = 0;
+                    multiplier = 1;
+                    playSound(100, 0.3, 'sawtooth', 0.4);
+                    
+                    // Kamera sarsıntısı
+                    camera.position.y += 0.5;
+                    setTimeout(() => { camera.position.y -= 0.5; }, 100);
+                    
+                    scene.remove(obstacle);
+                    obstacles.splice(index, 1);
+                    
+                    if (energy <= 0) {
+                        gameOver();
+                    }
+                }
+                
+                if (obstacle.position.z < player.position.z - 15) {
+                    scene.remove(obstacle);
+                    obstacles.splice(index, 1);
+                }
+            });
+
+            // Yemekleri hareket ettir
+            foods.forEach((food, index) => {
+                food.position.z -= speed * 5;
+                food.rotation.y += 0.08;
+                food.position.y = 0.6 + Math.sin(Date.now() * 0.005 + index) * 0.25;
+                
+                // Parıltı animasyonu
+                const glow = food.children[1];
+                glow.scale.set(
+                    1 + Math.sin(Date.now() * 0.005) * 0.2,
+                    1 + Math.sin(Date.now() * 0.005) * 0.2,
+                    1 + Math.sin(Date.now() * 0.005) * 0.2
+                );
+                
+                // Toplama kontrolü
+                if (checkCollision(player, food, 1.5)) {
+                    const foodType = food.userData.foodType;
+                    energy = Math.min(100, energy + 15);
+                    speed += 0.003;
+                    
+                    combo++;
+                    if (combo >= 3) {
+                        multiplier = 1 + (combo - 2) * 0.5;
+                        showCombo(`🔥 x${multiplier.toFixed(1)} COMBO!`);
+                    }
+                    
+                    const points = foodType.points * multiplier;
+                    score += points;
+                    foodCollected++;
+                    
+                    playSound(600 + combo * 100, 0.15, 'sine', 0.3);
+                    
+                    // Parıltı efekti
+                    food.scale.set(2, 2, 2);
+                    setTimeout(() => {
+                        scene.remove(food);
+                    }, 100);
+                    
+                    foods.splice(index, 1);
+                }
+                
+                if (food.position.z < player.position.z - 15) {
+                    scene.remove(food);
+                    foods.splice(index, 1);
+                }
+            });
+
+            // Zıplama
+            if (isJumping) {
+                jumpVelocity -= 0.025;
+                player.position.y += jumpVelocity;
+                
+                if (player.position.y <= 0 || (isOnPlatform && player.position.y <= 0.5)) {
+                    player.position.y = isOnPlatform ? 0.5 : 0;
+                    isJumping = false;
+                    jumpVelocity = 0;
+                }
+            } else if (!isOnPlatform && player.position.y > 0) {
+                player.position.y -= 0.1;
+                if (player.position.y < 0) player.position.y = 0;
+            }
+
+            // Enerji azaltma
+            energy -= 0.04;
+            if (energy <= 0) {
+                gameOver();
+            }
+
+            // Skor güncelleme
+            score += 0.15 * multiplier;
+
+            // Karakter animasyonu (koşma)
+            const time = Date.now() * 0.01;
+            player.children.forEach((part, i) => {
+                if (i >= 5 && i <= 8) { // Kollar ve bacaklar
+                    part.rotation.x = Math.sin(time * (i % 2 === 0 ? 1 : -1)) * 0.3;
+                }
+            });
+            
+            player.rotation.z = Math.sin(time * 0.5) * 0.03;
+            
+            // UI güncelle
+            updateUI();
+
+            // Kamera takibi
+            const shake = speed > 0.4 ? (Math.random() - 0.5) * 0.15 : 0;
+            camera.position.x = player.position.x * 0.3 + shake;
+            camera.position.y = 5 + (speed - 0.2) * 2;
+        }
+
+        // UI güncelleme
+        function updateUI() {
+            document.getElementById('energyFill').style.width = energy + '%';
+            document.getElementById('score').textContent = Math.floor(score);
+            document.getElementById('multiplier').textContent = `x${multiplier.toFixed(1)}`;
+            
+            const energyFill = document.getElementById('energyFill');
+            const vignette = document.getElementById('vignette');
+            
+            if (energy < 30) {
+                energyFill.classList.add('low');
+                vignette.classList.add('danger');
+            } else {
+                energyFill.classList.remove('low');
+                vignette.classList.remove('danger');
+            }
+        }
+
+        // Oyun başlat
+        function startGame() {
+            gameActive = true;
+            score = 0;
+            energy = 100;
+            speed = 0.2;
+            lane = 1;
+            isJumping = false;
+            jumpVelocity = 0;
+            spawnDistance = 0;
+            foodCollected = 0;
+            combo = 0;
+            multiplier = 1;
+            
+            player.position.set(0, 0, 0);
+            camera.position.set(0, 5, -10);
+            
+            // Eski objeleri temizle
+            obstacles.forEach(o => scene.remove(o));
+            foods.forEach(f => scene.remove(f));
+            platforms.forEach(p => scene.remove(p));
+            obstacles = [];
+            foods = [];
+            platforms = [];
+            
+            document.getElementById('gameOver').style.display = 'none';
+            document.getElementById('instructions').style.opacity = '0.9';
+            
+            updateUI();
+        }
+
+        // Oyun bitti
+        function gameOver() {
+            gameActive = false;
+            playSound(150, 0.8, 'sawtooth', 0.3);
+            
+            document.getElementById('finalScore').textContent = Math.floor(score);
+            document.getElementById('foodCollected').textContent = foodCollected;
+            
+            if (score > highScore) {
+                highScore = score;
+            }
+            document.getElementById('highScore').textContent = Math.floor(highScore);
+            
+            document.getElementById('gameOver').style.display = 'block';
+            document.getElementById('instructions').style.opacity = '0';
+        }
+
+        // Kontroller
+        document.addEventListener('keydown', (e) => {
+            if (!gameActive) return;
+            
+            if (e.key === 'ArrowLeft' && lane > 0) {
+                lane--;
+                playSound(300, 0.05, 'square', 0.2);
+            } else if (e.key === 'ArrowRight' && lane < 2) {
+                lane++;
+                playSound(300, 0.05, 'square', 0.2);
+            } else if (e.key === ' ' && !isJumping) {
+                isJumping = true;
+                jumpVelocity = 0.45;
+                playSound(500, 0.12, 'square', 0.3);
+            }
+        });
+
+        // Mobil kontroller
+        let touchStartX = 0;
+        let touchStartY = 0;
+
+        document.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        });
+
+        document.addEventListener('touchend', (e) => {
+            if (!gameActive) return;
+            
+            const touchEndX = e.changedTouches[0].clientX;
+            const touchEndY = e.changedTouches[0].clientY;
+            
+            const deltaX = touchEndX - touchStartX;
+            const deltaY = touchEndY - touchStartY;
+            
+            if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 40) {
+                if (deltaX > 0 && lane < 2) {
+                    lane++;
+                    playSound(300, 0.05, 'square', 0.2);
+                } else if (deltaX < 0 && lane > 0) {
+                    lane--;
+                    playSound(300, 0.05, 'square', 0.2);
+                }
+            } else if (Math.abs(deltaY) < 30 && Math.abs(deltaX) < 30 && !isJumping) {
+                isJumping = true;
+                jumpVelocity = 0.45;
+                playSound(500, 0.12, 'square', 0.3);
+            }
+        });
+
+        // Restart butonu
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+
+        // Animasyon döngüsü
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // Yumuşak şerit geçişi
+            const targetX = (lane - 1) * 3;
+            player.position.x += (targetX - player.position.x) * 0.2;
+            
+            updateGame();
+            renderer.render(scene, camera);
+        }
+
+        // Başlat
+        initScene();
+        animate();
+        
+        setTimeout(startGame, 500);
+    </script>
+</body>
+</html>
